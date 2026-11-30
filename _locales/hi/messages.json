@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "स्थानीय LLM अनुवादक"
+  },
+  "extensionDescription": {
+    "message": "स्थानीय LLM द्वारा संचालित, गोपनीयता-प्राथमिक ब्राउज़र अनुवाद एक्सटेंशन — आपका टेक्स्ट कभी आपके डिवाइस से बाहर नहीं जाता।"
+  },
+  "translateSelectionDescription": {
+    "message": "चयनित टेक्स्ट का अनुवाद करें"
+  },
+  "toggleRenderModeDescription": {
+    "message": "अनुवादों का प्रदर्शन बदलें"
+  }
+}

@@ -45,6 +45,7 @@ jobs:
               test -f "dist/${browser}/src/assets/icon-${size}.png"
             done
             test -f "dist/${browser}/src/assets/author-avatar.png"
+            test -f "dist/${browser}/_locales/en/messages.json"
             test ! -d "dist/${browser}/imgs"
           done
 

@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "ตัวแปลภาษา LLM ภายในเครื่อง"
+  },
+  "extensionDescription": {
+    "message": "ส่วนขยายแปลเว็บเบราว์เซอร์ที่ให้ความสำคัญกับความเป็นส่วนตัว ขับเคลื่อนด้วย LLM ภายในเครื่อง — ข้อความของคุณจะไม่ถูกส่งออกจากอุปกรณ์"
+  },
+  "translateSelectionDescription": {
+    "message": "แปลข้อความที่เลือก"
+  },
+  "toggleRenderModeDescription": {
+    "message": "สลับวิธีแสดงคำแปล"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "مترجم LLM المحلي"
+  },
+  "extensionDescription": {
+    "message": "إضافة ترجمة للمتصفح تضع الخصوصية أولاً وتعمل بواسطة نماذج LLM المحلية — لا يغادر نصك جهازك أبدًا."
+  },
+  "translateSelectionDescription": {
+    "message": "ترجمة النص المحدد"
+  },
+  "toggleRenderModeDescription": {
+    "message": "تبديل طريقة عرض الترجمات"
+  }
+}

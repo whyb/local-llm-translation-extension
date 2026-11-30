@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Mtafsiri wa LLM ya Ndani"
+  },
+  "extensionDescription": {
+    "message": "Kiendelezi cha kutafsiri kinachotanguliza faragha na LLM za ndani — maandishi yako hayaondoki kwenye kifaa chako."
+  },
+  "translateSelectionDescription": {
+    "message": "Tafsiri maandishi yaliyochaguliwa"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Badilisha jinsi tafsiri zinavyoonyeshwa"
+  }
+}

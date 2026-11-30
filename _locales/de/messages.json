@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Lokaler LLM-Übersetzer"
+  },
+  "extensionDescription": {
+    "message": "Datenschutzorientierte Browser-Übersetzungserweiterung mit lokalen LLMs – Ihr Text verlässt niemals Ihr Gerät."
+  },
+  "translateSelectionDescription": {
+    "message": "Ausgewählten Text übersetzen"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Anzeige der Übersetzungen umschalten"
+  }
+}

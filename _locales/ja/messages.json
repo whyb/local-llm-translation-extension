@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "ローカルLLM翻訳拡張機能"
+  },
+  "extensionDescription": {
+    "message": "ローカル LLM を活用したプライバシー優先のブラウザ翻訳拡張機能。テキストがデバイスの外に出ることはありません。"
+  },
+  "translateSelectionDescription": {
+    "message": "選択したテキストを翻訳"
+  },
+  "toggleRenderModeDescription": {
+    "message": "翻訳の表示方法を切り替え"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "مقامی LLM مترجم"
+  },
+  "extensionDescription": {
+    "message": "مقامی LLM سے چلنے والی، رازداری کو ترجیح دینے والی براؤزر ترجمہ ایکسٹینشن — آپ کا متن کبھی آپ کے آلے سے باہر نہیں جاتا۔"
+  },
+  "translateSelectionDescription": {
+    "message": "منتخب متن کا ترجمہ کریں"
+  },
+  "toggleRenderModeDescription": {
+    "message": "ترجموں کی نمائش کا انداز بدلیں"
+  }
+}

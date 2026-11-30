@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "本地LLM翻譯擴充功能"
+  },
+  "extensionDescription": {
+    "message": "以本地 LLM 驅動的隱私優先瀏覽器翻譯擴充功能——你的文字永遠不會離開你的裝置。"
+  },
+  "translateSelectionDescription": {
+    "message": "翻譯選取的文字"
+  },
+  "toggleRenderModeDescription": {
+    "message": "切換翻譯顯示方式"
+  }
+}

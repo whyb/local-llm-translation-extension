@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Trình dịch LLM cục bộ"
+  },
+  "extensionDescription": {
+    "message": "Tiện ích dịch trình duyệt ưu tiên quyền riêng tư, được hỗ trợ bởi LLM cục bộ — văn bản của bạn không bao giờ rời khỏi thiết bị."
+  },
+  "translateSelectionDescription": {
+    "message": "Dịch văn bản đã chọn"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Chuyển đổi cách hiển thị bản dịch"
+  }
+}

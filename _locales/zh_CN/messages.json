@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "本地LLM翻译扩展"
+  },
+  "extensionDescription": {
+    "message": "由本地 LLM 驱动的隐私优先浏览器翻译扩展——你的文本永远不会离开你的设备。"
+  },
+  "translateSelectionDescription": {
+    "message": "翻译选中的文本"
+  },
+  "toggleRenderModeDescription": {
+    "message": "切换翻译显示方式"
+  }
+}

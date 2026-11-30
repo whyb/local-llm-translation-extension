@@ -30,7 +30,28 @@ for (const file of files.filter((entry) => /\.(js|html|css)$/.test(entry))) {
     }
   }
 }
-for (const manifest of ['manifest.json', 'manifest.chrome.json', 'manifest.firefox.json']) {
-  JSON.parse(await readFile(path.join(root, manifest), 'utf8'));
+for (const manifestFile of ['manifest.json', 'manifest.chrome.json', 'manifest.firefox.json']) {
+  const manifest = JSON.parse(await readFile(path.join(root, manifestFile), 'utf8'));
+  if (!manifest.default_locale) continue;
+
+  if (manifest.name !== '__MSG_extensionName__' || manifest.description !== '__MSG_extensionDescription__') {
+    throw new Error(`${manifestFile} must use Edge-detectable extensionName and extensionDescription placeholders`);
+  }
+
+  const localeRoot = path.join(root, '_locales');
+  const localeEntries = await readdir(localeRoot, { withFileTypes: true });
+  if (!localeEntries.some((entry) => entry.isDirectory() && entry.name === manifest.default_locale)) {
+    throw new Error(`${manifestFile} default_locale ${manifest.default_locale} has no messages.json`);
+  }
+
+  for (const entry of localeEntries.filter((item) => item.isDirectory())) {
+    const messages = JSON.parse(await readFile(path.join(localeRoot, entry.name, 'messages.json'), 'utf8'));
+    const messageKeys = new Set([...JSON.stringify(manifest).matchAll(/__MSG_([A-Za-z0-9_]+)__/g)].map((match) => match[1]));
+    for (const key of messageKeys) {
+      if (typeof messages[key]?.message !== 'string' || !messages[key].message.trim()) {
+        throw new Error(`_locales/${entry.name}/messages.json is missing ${key}`);
+      }
+    }
+  }
 }
 console.log(`checked ${files.length} source files; imports resolve; no forbidden dynamic HTML execution or remote runtime references`);

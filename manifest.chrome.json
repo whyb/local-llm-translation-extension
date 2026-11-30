@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Local LLM Translator Pro",
+  "name": "__MSG_extensionName__",
   "version": "2.0.3",
-  "description": "Privacy-first browser translation extension powered by local LLMs — your text never leaves your device.",
+  "description": "__MSG_extensionDescription__",
   "minimum_chrome_version": "120",
   "permissions": [
     "storage",
@@ -19,7 +19,7 @@
   },
   "action": {
     "default_popup": "src/ui/popup/index.html",
-    "default_title": "Local LLM Translator Pro",
+    "default_title": "__MSG_extensionName__",
     "default_icon": {
       "16": "src/assets/icon-16.png",
       "32": "src/assets/icon-32.png",
@@ -37,13 +37,13 @@
       "suggested_key": {
         "default": "Alt+Shift+S"
       },
-      "description": "Translate the selected text"
+      "description": "__MSG_translateSelectionDescription__"
     },
     "toggle-render-mode": {
       "suggested_key": {
         "default": "Alt+Shift+M"
       },
-      "description": "Toggle how translations are displayed"
+      "description": "__MSG_toggleRenderModeDescription__"
     }
   },
   "content_security_policy": {
@@ -65,5 +65,6 @@
         "<all_urls>"
       ]
     }
-  ]
+  ],
+  "default_locale": "en"
 }

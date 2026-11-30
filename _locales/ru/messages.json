@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Локальный переводчик LLM"
+  },
+  "extensionDescription": {
+    "message": "Расширение для перевода на локальных LLM с приоритетом конфиденциальности — ваш текст никогда не покидает устройство."
+  },
+  "translateSelectionDescription": {
+    "message": "Перевести выделенный текст"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Переключить отображение переводов"
+  }
+}

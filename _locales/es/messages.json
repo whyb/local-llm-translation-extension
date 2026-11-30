@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Traductor LLM local"
+  },
+  "extensionDescription": {
+    "message": "Extensión de traducción para navegador con LLM locales y privacidad primero: tu texto nunca sale de tu dispositivo."
+  },
+  "translateSelectionDescription": {
+    "message": "Traducir el texto seleccionado"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Cambiar cómo se muestran las traducciones"
+  }
+}

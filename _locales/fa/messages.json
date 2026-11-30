@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "مترجم LLM محلی"
+  },
+  "extensionDescription": {
+    "message": "افزونه ترجمه مرورگر با اولویت حفظ حریم خصوصی و مبتنی بر LLMهای محلی — متن شما هرگز دستگاهتان را ترک نمیکند."
+  },
+  "translateSelectionDescription": {
+    "message": "ترجمه متن انتخاب‌شده"
+  },
+  "toggleRenderModeDescription": {
+    "message": "نحوه نمایش ترجمه‌ها را تغییر دهید"
+  }
+}

@@ -17,6 +17,7 @@ for (const [name, manifestName] of variants) {
   const target = path.join(dist, name);
   await mkdir(target, { recursive: true });
   await cp(path.join(root, 'src'), path.join(target, 'src'), { recursive: true });
+  await cp(path.join(root, '_locales'), path.join(target, '_locales'), { recursive: true });
   await cp(path.join(root, 'README.md'), path.join(target, 'README.md'));
   const manifest = JSON.parse(await readFile(path.join(root, manifestName), 'utf8'));
   await writeFile(path.join(target, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

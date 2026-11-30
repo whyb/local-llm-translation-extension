@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Traducteur LLM local"
+  },
+  "extensionDescription": {
+    "message": "Extension de traduction axée sur la confidentialité et propulsée par des LLM locaux — vos textes ne quittent jamais votre appareil."
+  },
+  "translateSelectionDescription": {
+    "message": "Traduire le texte sélectionné"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Changer l’affichage des traductions"
+  }
+}

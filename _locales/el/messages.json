@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Μεταφραστής τοπικού LLM"
+  },
+  "extensionDescription": {
+    "message": "Επέκταση μετάφρασης με τοπικά LLM και έμφαση στην ιδιωτικότητα — το κείμενό σας δεν φεύγει ποτέ από τη συσκευή σας."
+  },
+  "translateSelectionDescription": {
+    "message": "Μετάφραση επιλεγμένου κειμένου"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Εναλλαγή τρόπου εμφάνισης μεταφράσεων"
+  }
+}

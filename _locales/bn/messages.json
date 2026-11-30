@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "স্থানীয় LLM অনুবাদক"
+  },
+  "extensionDescription": {
+    "message": "স্থানীয় LLM দ্বারা চালিত, গোপনীয়তাকে অগ্রাধিকার দেওয়া ব্রাউজার অনুবাদ এক্সটেনশন — আপনার টেক্সট কখনও আপনার ডিভাইস ছাড়ে না।"
+  },
+  "translateSelectionDescription": {
+    "message": "নির্বাচিত টেক্সট অনুবাদ করুন"
+  },
+  "toggleRenderModeDescription": {
+    "message": "অনুবাদের প্রদর্শন পরিবর্তন করুন"
+  }
+}

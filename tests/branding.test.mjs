@@ -5,9 +5,10 @@ import { readFile } from 'node:fs/promises';
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('product branding is applied consistently', async () => {
-  const [chromeManifest, firefoxManifest, popup, options, content, packageJson, optionsScript, aboutSource, aboutCss] = await Promise.all([
+  const [chromeManifest, firefoxManifest, enMessages, popup, options, content, packageJson, optionsScript, aboutSource, aboutCss] = await Promise.all([
     read('../manifest.chrome.json'),
     read('../manifest.firefox.json'),
+    read('../_locales/en/messages.json'),
     read('../src/ui/popup/index.html'),
     read('../src/ui/options/index.html'),
     read('../src/content/main.js'),
@@ -16,8 +17,9 @@ test('product branding is applied consistently', async () => {
     read('../src/ui/options/about.js'),
     read('../src/ui/options/options.css')
   ]);
-  assert.match(chromeManifest, /"name": "Local LLM Translator Pro"/);
-  assert.match(firefoxManifest, /"name": "Local LLM Translator Pro"/);
+  assert.match(chromeManifest, /"name": "__MSG_extensionName__"/);
+  assert.match(firefoxManifest, /"name": "__MSG_extensionName__"/);
+  assert.match(enMessages, /"extensionName": \{\s*"message": "Local LLM Translator Pro"/s);
   assert.match(popup, /Local LLM Translator Pro/);
   assert.match(options, /Local LLM Translator Pro/);
   assert.match(content, /Local LLM Translator Pro/);
@@ -26,7 +28,8 @@ test('product branding is applied consistently', async () => {
   assert.match(packageJson, /"version": "2\.0\.3"/);
   assert.match(firefoxManifest, /"id": "local-llm-translator@local\.dev"/);
   assert.doesNotMatch(firefoxManifest, /local-llm-translator-pro@local\.dev/);
-  assert.match(firefoxManifest, /Privacy-first browser translation extension powered by local LLMs — your text never leaves your device\./);
+  assert.match(firefoxManifest, /"description": "__MSG_extensionDescription__"/);
+  assert.match(enMessages, /"extensionDescription": \{\s*"message": "Privacy-first browser translation extension powered by local LLMs — your text never leaves your device\."/s);
   for (const size of [16, 32, 48, 128, 256]) {
     assert.match(chromeManifest, new RegExp(`"${size}": "src/assets/icon-${size}\\.png"`));
   }

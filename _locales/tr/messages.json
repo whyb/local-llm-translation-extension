@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Yerel LLM Çevirmeni"
+  },
+  "extensionDescription": {
+    "message": "Yerel LLM'lerle çalışan, gizliliğe öncelik veren tarayıcı çeviri uzantısı — metniniz cihazınızdan asla ayrılmaz."
+  },
+  "translateSelectionDescription": {
+    "message": "Seçili metni çevir"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Çevirilerin görünümünü değiştir"
+  }
+}

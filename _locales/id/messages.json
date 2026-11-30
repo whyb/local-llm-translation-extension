@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Penerjemah LLM Lokal"
+  },
+  "extensionDescription": {
+    "message": "Ekstensi penerjemah browser yang mengutamakan privasi, didukung LLM lokal — teks Anda tidak pernah meninggalkan perangkat Anda."
+  },
+  "translateSelectionDescription": {
+    "message": "Terjemahkan teks yang dipilih"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Ubah cara terjemahan ditampilkan"
+  }
+}

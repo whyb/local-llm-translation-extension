@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "로컬 LLM 번역 확장 프로그램"
+  },
+  "extensionDescription": {
+    "message": "로컬 LLM으로 구동되는 개인정보 우선 브라우저 번역 확장 프로그램으로, 텍스트가 기기 밖으로 나가지 않습니다."
+  },
+  "translateSelectionDescription": {
+    "message": "선택한 텍스트 번역"
+  },
+  "toggleRenderModeDescription": {
+    "message": "번역 표시 방식 전환"
+  }
+}

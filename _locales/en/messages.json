@@ -1,0 +1,14 @@
+{
+  "extensionName": {
+    "message": "Local LLM Translator Pro"
+  },
+  "extensionDescription": {
+    "message": "Privacy-first browser translation extension powered by local LLMs — your text never leaves your device."
+  },
+  "translateSelectionDescription": {
+    "message": "Translate the selected text"
+  },
+  "toggleRenderModeDescription": {
+    "message": "Toggle how translations are displayed"
+  }
+}
