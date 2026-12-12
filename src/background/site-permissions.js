@@ -145,6 +145,24 @@ export async function requestSitePermission(url) {
   try { return await requestPermissions({ origins: [pattern] }); } catch { return false; }
 }
 
+/**
+ * Check an API endpoint's host permission and request that exact origin when
+ * it is missing. Keeping the request narrow avoids forcing all-sites access
+ * just to test a provider or refresh its model list.
+ */
+export async function ensureEndpointPermission(url) {
+  const pattern = hostPatternForUrl(url);
+  if (!pattern) return false;
+  try {
+    // Call request() directly from the user's click task. Browser permission
+    // APIs require transient user activation; request() is a no-op when this
+    // exact host permission is already granted.
+    return Boolean(await requestPermissions({ origins: [pattern] }));
+  } catch {
+    return false;
+  }
+}
+
 async function injectScriptsIntoTab(tab) {
   if (tab.id === undefined) return;
   try {

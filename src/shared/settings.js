@@ -78,6 +78,8 @@ export function createDefaultProfile(index = 0, role = index === 0 ? 'primary' :
     role,
     adapter: normalizedAdapter,
     baseUrl: ADAPTER_DEFAULT_BASE_URLS[normalizedAdapter],
+    modelsUrl: null,
+    presetId: null,
     apiKey: null,
     model: null,
     contextLength: DEFAULT_CONTEXT_LENGTH,
@@ -276,6 +278,8 @@ function normalizeProfile(raw, index, roleFallback) {
     role: enumOr(value.role, ROLES, base.role),
     adapter: enumOr(value.adapter, ADAPTERS, base.adapter),
     baseUrl: stringOr(value.baseUrl, base.baseUrl),
+    modelsUrl: nullableString(value.modelsUrl, base.modelsUrl),
+    presetId: nullableString(value.presetId, base.presetId),
     apiKey: nullableString(value.apiKey, base.apiKey),
     model: nullableString(value.model, base.model),
     contextLength: Math.max(1, Math.floor(numberOr(value.contextLength, base.contextLength))),
@@ -600,6 +604,26 @@ export function resolveSiteProfileId(settings, hostname, role = 'primary') {
   const rule = findSiteRule(settings, hostname);
   if (role === 'primary' && rule?.profileId) return rule.profileId;
   return null;
+}
+
+/**
+ * Resolve the provider profile used by a role. The explicit selected profile
+ * wins for primary translation, then the role default, then the first profile.
+ * Keeping this in shared code prevents the popup, options page and background
+ * from presenting different "active" providers.
+ */
+export function resolveProviderProfile(settings, role = 'primary', preferredId = null) {
+  const profiles = settings?.providers?.profiles ?? [];
+  if (preferredId) {
+    const preferred = profiles.find((profile) => profile.id === preferredId);
+    if (preferred) return preferred;
+  }
+  const selectedId = settings?.providers?.selectedProfileId;
+  if (role === 'primary' && selectedId) {
+    const selected = profiles.find((profile) => profile.id === selectedId);
+    if (selected) return selected;
+  }
+  return profiles.find((profile) => profile.role === role) ?? profiles[0] ?? null;
 }
 
 

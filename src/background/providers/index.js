@@ -1,4 +1,5 @@
 import { normalizeLanguage } from '../../shared/urls.js';
+import { resolveProviderProfile } from '../../shared/settings.js';
 
 export class ProviderError extends Error {
   constructor(message, { kind = 'network', status = null, detail = null, retryAfterMs = null, cause = null } = {}) {
@@ -348,8 +349,9 @@ export class OpenAIAdapter {
   }
 
   async listModels(options = {}) {
+    const modelsUrl = String(this.profile.modelsUrl || '').trim() || this.requestUrl('/models');
     const response = await fetchRequest(
-      this.requestUrl('/models'),
+      modelsUrl,
       { method: 'GET', headers: this.headers() },
       options.timeoutMs ?? this.profile.timeoutMs,
       options.signal,
@@ -555,8 +557,9 @@ export class OllamaAdapter {
 
   async listModels(options = {}) {
     if (this.usesOpenAICompatibility()) return this.openAIAdapter().listModels(options);
+    const modelsUrl = String(this.profile.modelsUrl || '').trim() || ollamaApiUrl(this.baseUrl, '/api/tags');
     const response = await fetchRequest(
-      ollamaApiUrl(this.baseUrl, '/api/tags'),
+      modelsUrl,
       { method: 'GET', headers: this.headers() },
       options.timeoutMs ?? this.profile.timeoutMs,
       options.signal,
@@ -694,8 +697,9 @@ export class AnthropicAdapter {
   }
 
   async listModels(options = {}) {
+    const modelsUrl = String(this.profile.modelsUrl || '').trim() || anthropicModelsUrl(this.baseUrl);
     const response = await fetchRequest(
-      anthropicModelsUrl(this.baseUrl),
+      modelsUrl,
       { method: 'GET', headers: anthropicHeaders(this.apiKey) },
       options.timeoutMs ?? this.profile.timeoutMs,
       options.signal,
@@ -896,17 +900,7 @@ export function profilesForRole(settings, role) {
 }
 
 export function primaryProfile(settings, role = 'primary', preferredId = null) {
-  const allProfiles = settings.providers.profiles;
-  if (preferredId) {
-    const preferred = allProfiles.find((profile) => profile.id === preferredId);
-    if (preferred) return preferred;
-  }
-  if (role === 'primary' && settings.providers.selectedProfileId) {
-    const selected = allProfiles.find((profile) => profile.id === settings.providers.selectedProfileId);
-    if (selected) return selected;
-  }
-  const profiles = profilesForRole(settings, role);
-  return profiles[0] ?? allProfiles[0] ?? null;
+  return resolveProviderProfile(settings, role, preferredId);
 }
 
 export function fallbackProfile(settings, primaryId = null) {

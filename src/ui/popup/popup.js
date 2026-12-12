@@ -1,6 +1,6 @@
 import { getManifest, onPermissionsAdded, onPermissionsRemoved, openOptionsPage, queryTabs, reportClientError, sendRuntimeMessage } from '../../shared/browser.js';
 import { applyI18n, localizeDocument, setUiLocale, t } from '../../shared/i18n.js';
-import { loadSettings, normalizeSettings, resolveSitePolicy } from '../../shared/settings.js';
+import { loadSettings, normalizeSettings, resolveProviderProfile, resolveSitePolicy } from '../../shared/settings.js';
 import { isSupportedPageUrl, siteStateFromSettings } from '../../shared/urls.js';
 import { ALL_URLS, hasAllSitesPermission, requestAllSitesPermission } from '../../background/site-permissions.js';
 
@@ -94,7 +94,7 @@ function updateProgress(progress) {
 }
 
 function renderProvider() {
-  const primary = settings.providers.profiles.find((profile) => profile.role === 'primary') ?? settings.providers.profiles[0];
+  const primary = resolveProviderProfile(settings, 'primary');
   ui.provider.textContent = primary ? `${primary.name} · ${primary.adapter}` : t('No provider');
   ui.providerNote.textContent = primary
     ? (primary.model || primary.baseUrl || t('Configure a model'))

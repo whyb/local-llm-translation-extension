@@ -76,9 +76,13 @@ function contentDocumentKey(sender, message) {
 }
 
 async function endpointPermissionRequired(profile) {
-  const baseUrl = typeof profile?.baseUrl === 'string' ? profile.baseUrl : '';
-  if (!baseUrl || !hostPatternForUrl(baseUrl)) return false;
-  return !await hasSitePermission(baseUrl);
+  const urls = [profile?.baseUrl, profile?.modelsUrl]
+    .filter((value) => typeof value === 'string' && value.trim() && hostPatternForUrl(value.trim()));
+  if (!urls.length) return false;
+  for (const url of urls) {
+    if (!await hasSitePermission(url.trim())) return true;
+  }
+  return false;
 }
 
 function permissionRequiredResult(url) {

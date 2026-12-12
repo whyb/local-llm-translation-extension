@@ -20,10 +20,15 @@ function sendToBackground(message, sender = {}) {
   });
 }
 
+let fetchCalls = 0;
 globalThis.fetch = async (url, options = {}) => {
+  fetchCalls += 1;
   const target = String(url);
   if (target.endsWith('/v1/models')) {
     return new Response(JSON.stringify({ data: [{ id: 'test-model' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+  if (target.endsWith('/custom/models')) {
+    return new Response(JSON.stringify({ data: [{ id: 'custom-model' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
   if (target.endsWith('/props')) {
     return new Response(JSON.stringify({ default_generation_settings: { n_ctx: 4096 } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -53,6 +58,58 @@ const connectionTest = await sendToBackground({
 if (!connectionTest?.ok || !connectionTest.capabilities?.connectionOk) {
   throw new Error(`provider connection test failed: ${JSON.stringify(connectionTest)}`);
 }
+
+const overriddenModels = await sendToBackground({
+  type: 'refresh-models-request',
+  profile: {
+    id: 'custom-models-provider',
+    name: 'Custom models provider',
+    role: 'primary',
+    adapter: 'openai',
+    baseUrl: 'http://127.0.0.1:9931/v1',
+    modelsUrl: 'http://127.0.0.1:9931/custom/models',
+    model: 'custom-model',
+    timeoutMs: 5000,
+    reasoning: { mode: 'off', effort: null }
+  }
+});
+if (!overriddenModels?.ok || overriddenModels.models?.[0]?.id !== 'custom-model') {
+  throw new Error(`custom models URL was ignored: ${JSON.stringify(overriddenModels)}`);
+}
+const originalContains = globalThis.chrome.permissions.contains;
+globalThis.chrome.permissions.contains = async () => false;
+const beforeBlockedRequests = fetchCalls;
+const blockedTest = await sendToBackground({
+  type: 'test-connection-request',
+  profile: {
+    id: 'blocked-provider',
+    name: 'Blocked provider',
+    role: 'primary',
+    adapter: 'llamacpp',
+    baseUrl: 'http://127.0.0.1:9931/v1',
+    model: 'test-model',
+    timeoutMs: 5000,
+    reasoning: { mode: 'off', effort: null }
+  }
+});
+const blockedModels = await sendToBackground({
+  type: 'refresh-models-request',
+  profile: {
+    id: 'blocked-provider',
+    name: 'Blocked provider',
+    role: 'primary',
+    adapter: 'llamacpp',
+    baseUrl: 'http://127.0.0.1:9931/v1',
+    model: 'test-model',
+    timeoutMs: 5000,
+    reasoning: { mode: 'off', effort: null }
+  }
+});
+globalThis.chrome.permissions.contains = originalContains;
+if (blockedTest?.code !== 'permission-required' || blockedModels?.code !== 'permission-required') {
+  throw new Error('permission guard failed: ' + JSON.stringify({ blockedTest, blockedModels }));
+}
+if (fetchCalls !== beforeBlockedRequests) throw new Error('a provider request reached fetch without host permission');
 
 const pong = await sendToBackground({ type: 'ping', sentAt: Date.now() });
 if (pong?.type !== 'pong') throw new Error(`unexpected background response: ${JSON.stringify(pong)}`);

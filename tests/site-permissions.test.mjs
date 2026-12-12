@@ -45,7 +45,7 @@ globalThis.chrome = {
   storage: { local: {}, onChanged: { addListener() {}, removeListener() {} } }
 };
 
-const { ALL_URLS, injectIntoOpenTabs, registerPattern, scriptsForPattern, syncSiteScripts } = await import('../src/background/site-permissions.js');
+const { ALL_URLS, ensureEndpointPermission, injectIntoOpenTabs, registerPattern, scriptsForPattern, syncSiteScripts } = await import('../src/background/site-permissions.js');
 const pattern = '*://www.cnbc.com/*';
 
 test('concurrent registration requests never duplicate dynamic script ids', async () => {
@@ -84,6 +84,27 @@ test('broad all-sites permission registers an all-urls dynamic script bundle', a
   const ids = [...registered.keys()].sort();
   assert.deepEqual(ids, scriptsForPattern(ALL_URLS, true).map((script) => script.id).sort());
 });
+test('endpoint permission requests the exact API host from the click path', async () => {
+  const originalRequest = globalThis.chrome.permissions.request;
+  let requested = null;
+  globalThis.chrome.permissions.request = async (permissions) => {
+    requested = permissions;
+    return true;
+  };
+  try {
+    assert.equal(await ensureEndpointPermission('http://127.0.0.1:9931/v1'), true);
+    assert.deepEqual(requested, { origins: ['*://127.0.0.1/*'] });
+    requested = null;
+    globalThis.chrome.permissions.request = async () => false;
+    assert.equal(await ensureEndpointPermission('https://api.example.com/v1'), false);
+    requested = null;
+    assert.equal(await ensureEndpointPermission('not a url'), false);
+    assert.equal(requested, null);
+  } finally {
+    globalThis.chrome.permissions.request = originalRequest;
+  }
+});
+
 test('open-tab reinjection does not trust a stale content-script marker', async () => {
   const source = await readFile(new URL('../src/background/site-permissions.js', import.meta.url), 'utf8');
   assert.match(source, /globalThis\.LBT\?\.api\?\.runtime\?\.id/);

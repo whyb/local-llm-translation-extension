@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_VERSION } from '../src/shared/settings.js';
+import { DEFAULT_SETTINGS, normalizeSettings, SETTINGS_VERSION, resolveProviderProfile } from '../src/shared/settings.js';
 import { normalizeUrl, siteStateFromSettings, validatePrefetchUrl } from '../src/shared/urls.js';
 import { MESSAGE, validateContentMessage } from '../src/shared/messages.js';
 import { DEFAULT_TARGET_LANGUAGE, getLanguageOptions, languageFlagFor, preferredBrowserLanguage, searchLanguageOptions } from '../src/shared/languages.js';
@@ -47,12 +47,35 @@ test('provider selection defaults to first profile and empty lists are preserved
     }
   });
   assert.equal(primaryProfile(settings, 'primary').id, 'second');
+  assert.equal(resolveProviderProfile(settings, 'primary').id, 'second');
   settings.providers.selectedProfileId = null;
   assert.equal(primaryProfile(settings, 'primary').id, 'first');
+  assert.equal(resolveProviderProfile(settings, 'primary').id, 'first');
   settings.providers.selectedProfileId = 'missing';
   assert.equal(primaryProfile(settings, 'primary').id, 'first');
+  assert.equal(resolveProviderProfile(settings, 'primary').id, 'first');
+  assert.equal(resolveProviderProfile(settings, 'primary', 'second').id, 'second');
 });
 
+test('provider preset metadata and model discovery URL round-trip', () => {
+  const settings = normalizeSettings({
+    providers: {
+      profiles: [{
+        id: 'preset-profile',
+        name: 'DeepSeek',
+        role: 'primary',
+        adapter: 'openai',
+        baseUrl: 'https://api.deepseek.com/v1',
+        modelsUrl: 'https://api.deepseek.com/models',
+        presetId: 'provider-038-deepseek-variant-1'
+      }]
+    }
+  });
+  const profile = settings.providers.profiles[0];
+  assert.equal(profile.modelsUrl, 'https://api.deepseek.com/models');
+  assert.equal(profile.presetId, 'provider-038-deepseek-variant-1');
+  assert.equal(normalizeSettings(settings).providers.profiles[0].modelsUrl, profile.modelsUrl);
+});
 test('tracking params and fragments are stripped', () => {
   const result = normalizeUrl('https://example.com/a?utm_source=x&id=7#section', DEFAULT_SETTINGS.cache.urlNormalisation);
   assert.equal(result, 'https://example.com/a?id=7');

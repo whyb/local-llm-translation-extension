@@ -1,6 +1,19 @@
 import { sendRuntimeMessage } from '../../shared/browser.js';
 import { t } from '../../shared/i18n.js';
-import { ADAPTER_DEFAULT_BASE_URLS, ADAPTERS, DEFAULT_CONTEXT_LENGTH, ROLES, STRUCTURED_OUTPUT_MODES, createDefaultProfile } from '../../shared/settings.js';
+import { ADAPTER_DEFAULT_BASE_URLS, ADAPTERS, DEFAULT_CONTEXT_LENGTH, ROLES, STRUCTURED_OUTPUT_MODES, createDefaultProfile, resolveProviderProfile } from '../../shared/settings.js';
+import {
+  PROVIDER_CATALOG_VERSION,
+  PROVIDER_CATEGORIES,
+  applyProviderPreset,
+  providerCategoryCounts,
+  providerCategoryForProfile,
+  providerFamilyForProfile,
+  providerVariantSummary,
+  resolveProviderVariant,
+  searchProviderFamilies
+} from '../../shared/provider-catalog.js';
+import { ensureEndpointPermission } from '../../background/site-permissions.js';
+import { hostPatternForUrl } from '../../shared/urls.js';
 import {
   button, card, check, controlGrid, el, field, formSection, numberInput, selectInput, textArea, textInput
 } from './ui-utils.js';
@@ -15,14 +28,47 @@ const STRUCTURED_OUTPUT_LABELS = Object.freeze({
 });
 const THINKING_MODE_LABELS = Object.freeze({ off: 'Off', default: 'Default', custom: 'Custom' });
 const THINKING_EFFORT_LABELS = Object.freeze({ off: 'Off', low: 'Low', medium: 'Medium', high: 'High', max: 'Max' });
+const PROVIDER_CATEGORY_LABELS = Object.freeze({
+  all: 'All providers',
+  official: 'Official APIs',
+  cn_official: 'China & regional',
+  cloud_provider: 'Cloud platforms',
+  aggregator: 'Aggregators & gateways',
+  third_party: 'Third-party providers',
+  local: 'Local servers',
+  custom: 'Custom'
+});
+function providerCategoryText(categoryId) {
+  return t(PROVIDER_CATEGORY_LABELS[categoryId] ?? 'Custom');
+}
 
 function cloneProfile(profile) {
   try { return structuredClone(profile); } catch { return JSON.parse(JSON.stringify(profile)); }
 }
 
 function selectedProfile(settings) {
-  const profiles = settings.providers.profiles;
-  return profiles.find((profile) => profile.id === settings.providers.selectedProfileId) ?? profiles[0] ?? null;
+  return resolveProviderProfile(settings, 'primary');
+}
+
+async function ensureProfilePermission(profile) {
+  const baseUrl = typeof profile?.baseUrl === 'string' ? profile.baseUrl.trim() : '';
+  if (!baseUrl || !hostPatternForUrl(baseUrl)) throw new Error(t('Base URL is required.'));
+  const urls = [baseUrl, typeof profile?.modelsUrl === 'string' ? profile.modelsUrl.trim() : '']
+    .filter((value) => value && hostPatternForUrl(value));
+  for (const url of urls) {
+    if (!await ensureEndpointPermission(url)) throw new Error(t('Site permission was not granted.'));
+  }
+}
+
+function createProviderDraft(settings, variantId = null) {
+  const base = nextProfile(settings.providers.profiles);
+  return variantId ? applyProviderPreset(base, variantId) : base;
+}
+
+function profileSourceLabel(profile) {
+  const family = providerFamilyForProfile(profile);
+  if (family) return family.name;
+  return t(providerCategoryForProfile(profile) === 'local' ? 'Custom local endpoint' : 'Custom endpoint');
 }
 
 const ICON_PATHS = Object.freeze({
@@ -79,30 +125,59 @@ function nextProfile(profiles) {
 }
 
 export function renderProviders(ctx) {
-  const { settings, content, markDirty, render } = ctx;
+  const { settings, content, markDirty } = ctx;
   const profiles = settings.providers.profiles;
   const active = selectedProfile(settings);
-  const actions = el('div', 'inline-actions');
-  if (profiles.length) {
-    actions.append(button('Add provider', 'primary', () => openProviderEditor(ctx, null)));
-  }
+  const actions = el('div', 'inline-actions provider-list-actions');
+  actions.append(
+    button('Add provider', 'primary', () => openProviderPicker(ctx)),
+    button('Add custom', 'secondary', () => openProviderEditor(ctx, null, { isNew: true, custom: true }))
+  );
+  const toolbar = el('div', 'provider-list-toolbar');
+  const search = textInput('', () => drawList(), 'search', { placeholder: t('Search configured providers'), 'aria-label': t('Search configured providers') });
+  const category = selectInput('all', [
+    { value: 'all', label: 'All categories' },
+    ...PROVIDER_CATEGORIES.filter((entry) => entry.id !== 'all').map((entry) => ({ value: entry.id, label: entry.label }))
+  ], () => drawList());
+  const count = el('span', 'provider-filter-count');
+  toolbar.append(search, category, count);
   const list = el('div', 'provider-list');
-  if (!profiles.length) {
-    const empty = el('div', 'provider-empty');
-    empty.append(
-      el('strong', '', t('No providers configured')),
-      el('p', 'hint', t('Connect one or more local or cloud model endpoints.')),
-      button('Add provider', 'primary', () => openProviderEditor(ctx, null))
-    );
-    list.append(empty);
-  } else {
-    for (const profile of profiles) list.append(providerRow(ctx, profile, active?.id === profile.id));
-  }
+  const drawList = () => {
+    const query = search.value.trim().toLowerCase();
+    const shown = profiles.filter((profile) => {
+      if (category.value !== 'all' && providerCategoryForProfile(profile) !== category.value) return false;
+      if (!query) return true;
+      const family = providerFamilyForProfile(profile);
+      const haystack = [profile.name, profile.model, profile.baseUrl, profile.adapter, ...(family?.aliases || [])]
+        .filter(Boolean).join('\n').toLowerCase();
+      return query.split(/\s+/).filter(Boolean).every((token) => haystack.includes(token));
+    });
+    count.textContent = t('{shown} of {total} providers', { shown: shown.length, total: profiles.length });
+    list.replaceChildren();
+    if (!profiles.length) {
+      const empty = el('div', 'provider-empty');
+      empty.append(
+        el('strong', '', t('No providers configured')),
+        el('p', 'hint', t('Choose a provider from the local catalog or add a fully custom endpoint.')),
+        button('Browse provider catalog', 'primary', () => openProviderPicker(ctx)),
+        button('Add custom provider', 'secondary', () => openProviderEditor(ctx, null, { isNew: true, custom: true }))
+      );
+      list.append(empty);
+    } else if (!shown.length) {
+      list.append(el('div', 'provider-filter-empty', t('No configured providers match this search.')));
+    } else {
+      for (const profile of shown) list.append(providerRow(ctx, profile, active?.id === profile.id));
+    }
+  };
+  drawList();
+  const meta = el('p', 'provider-catalog-meta', t('Provider catalog {version} · {count} providers', { version: PROVIDER_CATALOG_VERSION, count: searchProviderFamilies('', 'all').length }));
   content.append(card(
     'Provider profiles',
-    'Choose the default provider for translation. If none is selected, the first provider is used.',
+    'Pick a known provider, search by name or edit every endpoint detail. If none is selected, the first provider is used.',
     actions,
-    list
+    toolbar,
+    list,
+    meta
   ));
 
   const routing = controlGrid(
@@ -115,7 +190,182 @@ export function renderProviders(ctx) {
   );
   content.append(card('Routing', 'These options apply to every provider profile.', routing));
 }
+function openProviderPicker(ctx) {
+  const dialog = el('dialog', 'provider-picker-dialog');
+  dialog.setAttribute('aria-labelledby', 'provider-picker-title');
+  const shell = el('div', 'provider-picker-shell');
+  const header = el('header', 'provider-picker-header');
+  const heading = el('div', 'provider-picker-heading');
+  heading.append(
+    el('h2', '', t('Choose a provider')),
+    el('p', 'hint', t('Search the local catalog by name, alias, domain or model. No remote catalog request is made.'))
+  );
+  heading.querySelector('h2').id = 'provider-picker-title';
+  const close = button('Close', 'provider-picker-close', () => closeDialog());
+  header.append(heading, close);
 
+  const body = el('div', 'provider-picker-body');
+  const categoryNav = el('nav', 'provider-category-nav');
+  categoryNav.setAttribute('aria-label', t('Provider categories'));
+  const main = el('section', 'provider-picker-main');
+  const search = textInput('', () => drawList(), 'search', { placeholder: t('Search providers'), 'aria-label': t('Search providers') });
+  search.classList.add('provider-picker-search');
+  const resultsHeader = el('div', 'provider-results-header');
+  const resultCount = el('span', 'provider-filter-count');
+  const customButton = button('Add custom provider', 'secondary', () => chooseCustom());
+  customButton.classList.add('provider-custom-shortcut');
+  resultsHeader.append(resultCount, customButton);
+  const results = el('div', 'provider-results');
+  main.append(search, resultsHeader, results);
+  body.append(categoryNav, main);
+  shell.append(header, body);
+  dialog.append(shell);
+
+  let selectedCategory = 'all';
+  let activeFamilyId = null;
+  let dialogClosing = false;
+
+  const closeDialog = () => {
+    if (dialogClosing) return;
+    dialogClosing = true;
+    try {
+      if (dialog.open) dialog.close();
+    } catch { /* Edge may reject close while another modal transition is active. */ }
+    dialog.remove();
+  };
+
+  const chooseCustom = () => {
+    closeDialog();
+    openProviderEditor(ctx, null, { isNew: true, custom: true });
+  };
+
+  const chooseVariant = (variantId) => {
+    const draft = createProviderDraft(ctx.settings, variantId);
+    closeDialog();
+    openProviderEditor(ctx, draft, { isNew: true, presetId: variantId });
+  };
+
+  const renderCategoryNav = (counts) => {
+    categoryNav.replaceChildren();
+    for (const category of PROVIDER_CATEGORIES) {
+      const node = el('button', `provider-category-button${selectedCategory === category.id ? ' is-active' : ''}`);
+      node.type = 'button';
+      node.dataset.category = category.id;
+      const copy = el('span', 'provider-category-copy');
+      copy.append(el('strong', '', providerCategoryText(category.id)), el('small', '', category.hint));
+      node.append(el('span', 'provider-category-count', String(counts[category.id] ?? 0)), copy);
+      node.addEventListener('click', () => {
+        selectedCategory = category.id;
+        activeFamilyId = null;
+        drawList();
+      });
+      categoryNav.append(node);
+    }
+  };
+
+  const renderFamilyList = (families) => {
+    results.replaceChildren();
+    if (!families.length) {
+      const empty = el('div', 'provider-results-empty');
+      empty.append(
+        el('strong', '', t('No matching providers')),
+        el('p', 'hint', t('Try a provider name, alias or domain, or configure a custom endpoint.')),
+        button('Add custom provider', 'primary', () => chooseCustom())
+      );
+      results.append(empty);
+      return;
+    }
+    for (const family of families) {
+      const node = el('button', `provider-catalog-card${family.featured ? ' is-featured' : ''}${activeFamilyId === family.id ? ' is-active' : ''}`);
+      node.type = 'button';
+      const icon = el('span', `provider-catalog-icon category-${family.category}`, family.name.slice(0, 1).toUpperCase());
+      const copy = el('span', 'provider-catalog-copy');
+      const title = el('span', 'provider-catalog-title');
+      title.append(el('strong', '', family.name), el('span', 'badge provider-category-badge', providerCategoryText(family.category)));
+      if (family.featured) title.append(el('span', 'badge provider-featured-badge', t('Popular')));
+      copy.append(title, el('span', 'provider-catalog-description', family.description));
+      const endpointCount = family.variants.length;
+      copy.append(el('small', 'provider-catalog-meta-line', t('{count} endpoints · {protocols}', {
+        count: endpointCount,
+        protocols: [...new Set(family.variants.map((variant) => variant.protocol))].join(' / ')
+      })));
+      node.append(icon, copy, el('span', 'provider-catalog-chevron', '›'));
+      node.addEventListener('click', () => showFamily(family));
+      results.append(node);
+    }
+  };
+
+  const showFamily = (family) => {
+    activeFamilyId = family.id;
+    categoryNav.hidden = true;
+    main.replaceChildren();
+    const back = button('← Back to providers', 'secondary', () => {
+      categoryNav.hidden = false;
+      main.replaceChildren(search, resultsHeader, results);
+      drawList();
+    });
+    const hero = el('header', 'provider-detail-hero');
+    const heroIcon = el('span', `provider-catalog-icon category-${family.category}`, family.name.slice(0, 1).toUpperCase());
+    const heroCopy = el('div', 'provider-detail-heading');
+    const title = el('div', 'provider-catalog-title');
+    title.append(el('h3', '', family.name), el('span', 'badge provider-category-badge', providerCategoryText(family.category)));
+    if (family.featured) title.append(el('span', 'badge provider-featured-badge', t('Popular')));
+    heroCopy.append(title, el('p', 'provider-detail-description', family.description));
+    hero.append(heroIcon, heroCopy);
+    const links = el('div', 'provider-detail-links');
+    if (family.websiteUrl) {
+      const link = el('a', 'provider-detail-link', t('Website'));
+      link.href = family.websiteUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      links.append(link);
+    }
+    if (family.apiKeyUrl) {
+      const link = el('a', 'provider-detail-link', t('Get API key'));
+      link.href = family.apiKeyUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      links.append(link);
+    }
+    const variantList = el('div', 'provider-variant-list');
+    for (const variant of family.variants) {
+      const item = el('article', 'provider-variant-card');
+      const itemHead = el('div', 'provider-variant-head');
+      itemHead.append(el('strong', '', variant.label), el('span', 'badge', variant.adapter));
+      const endpoint = el('code', 'provider-variant-url', variant.baseUrl || t('Custom endpoint'));
+      item.append(itemHead, endpoint, el('p', 'provider-variant-summary', providerVariantSummary(variant)));
+      if (variant.knownModels?.length) {
+        const models = el('div', 'provider-known-models');
+        models.append(el('span', 'field-label', t('Known model examples')));
+        for (const model of variant.knownModels.slice(0, 6)) models.append(el('code', 'provider-model-chip', model));
+        item.append(models);
+      }
+      const use = button('Use this provider', 'primary', () => chooseVariant(variant.id));
+      use.classList.add('provider-use-button');
+      item.append(use);
+      variantList.append(item);
+    }
+    main.append(back, hero, links, variantList);
+    main.scrollTop = 0;
+  };
+
+  const drawList = () => {
+    const query = search.value.trim();
+    const counts = providerCategoryCounts(query);
+    renderCategoryNav(counts);
+    const families = searchProviderFamilies(query, selectedCategory);
+    resultCount.textContent = t('{count} providers', { count: families.length });
+    renderFamilyList(families);
+  };
+
+  dialog.addEventListener('cancel', (event) => { event.preventDefault(); closeDialog(); });
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) closeDialog(); });
+  document.body.append(dialog);
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
+  drawList();
+  search.focus();
+}
 function providerRow(ctx, profile, selected) {
   const { settings, markDirty, render } = ctx;
   const row = el('article', `provider-row${selected ? ' is-selected' : ''}`);
@@ -134,9 +384,12 @@ function providerRow(ctx, profile, selected) {
   const copy = el('div', 'provider-row-copy');
   const title = el('div', 'provider-row-title');
   title.append(el('h3', '', profile.name), el('span', 'badge', profile.adapter));
+  title.append(el('span', 'badge provider-category-badge', providerCategoryText(providerCategoryForProfile(profile))));
   if (selected) title.append(el('span', 'badge provider-selected-badge', t('Selected')));
   const details = el('div', 'provider-row-subtitle');
   details.append(el('span', '', profile.model || t('No model selected')), el('span', 'provider-separator', '·'), el('span', '', profile.baseUrl));
+  const source = profileSourceLabel(profile);
+  if (source && source !== profile.name) details.append(el('span', 'provider-separator', '·'), el('span', '', source));
   const status = el('div', 'provider-row-status', t('No test run yet.'));
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
@@ -157,10 +410,18 @@ function providerRow(ctx, profile, selected) {
   return row;
 }
 
-function openProviderEditor(ctx, existing) {
+function openProviderEditor(ctx, existing, options = {}) {
   const { settings, markDirty, render } = ctx;
-  const isNew = !existing;
-  const draft = cloneProfile(existing ?? nextProfile(settings.providers.profiles));
+  const isNew = options.isNew ?? !existing;
+  const draft = cloneProfile(existing ?? createProviderDraft(settings, options.presetId ?? null));
+  if (options.custom && !existing) {
+    draft.baseUrl = '';
+    draft.modelsUrl = null;
+    draft.presetId = null;
+  }
+  const resolvedPreset = resolveProviderVariant(draft);
+  const selectedPreset = resolvedPreset?.variant ?? null;
+  const selectedFamily = resolvedPreset?.family ?? null;
   const dialog = el('dialog', 'provider-dialog');
   dialog.setAttribute('aria-labelledby', 'provider-dialog-title');
   const form = el('form', 'provider-editor-form');
@@ -171,6 +432,11 @@ function openProviderEditor(ctx, existing) {
   const error = el('p', 'provider-dialog-error');
   error.setAttribute('role', 'alert');
   const footer = el('footer', 'provider-dialog-footer');
+  const feedback = el('div', 'provider-dialog-feedback');
+  const testStatus = el('p', 'provider-row-status');
+  testStatus.setAttribute('role', 'status');
+  testStatus.setAttribute('aria-live', 'polite');
+  feedback.append(error, testStatus);
   const modelsStatus = el('small', 'hint model-list-status');
   const modelControlHost = el('div', 'model-control-host');
   let contextInput = null;
@@ -199,6 +465,7 @@ function openProviderEditor(ctx, existing) {
     modelsStatus.textContent = t('Refreshing models…');
     modelsStatus.title = modelsStatus.textContent;
     try {
+      await ensureProfilePermission(draft);
       const result = await sendRuntimeMessage({
         type: 'refresh-models-request',
         profile: draft,
@@ -246,6 +513,26 @@ function openProviderEditor(ctx, existing) {
     }
   });
   modelActions.append(modelControlHost, fetchModels, modelsStatus);
+  const selectKnownModel = (modelId) => {
+    draft.model = modelId;
+    if (modelInput?.isConnected) modelInput.value = modelId;
+    else {
+      modelInput = makeModelInput(modelId);
+      modelControlHost.replaceChildren(modelInput);
+    }
+  };
+  if (selectedPreset?.knownModels?.length) {
+    const suggestions = el('div', 'known-model-suggestions');
+    suggestions.append(el('span', 'field-label', t('Known model examples')));
+    for (const modelId of selectedPreset.knownModels.slice(0, 6)) {
+      const chip = el('button', 'provider-model-chip', modelId);
+      chip.type = 'button';
+      chip.title = t('Use model {model}', { model: modelId });
+      chip.addEventListener('click', () => selectKnownModel(modelId));
+      suggestions.append(chip);
+    }
+    modelActions.append(suggestions);
+  }
 
   const resetModelControl = () => {
     if (!modelInput?.isConnected) {
@@ -260,12 +547,16 @@ function openProviderEditor(ctx, existing) {
   const baseUrlNote = el('small', 'field-hint');
   const updateBaseUrlNote = () => {
     const defaultUrl = ADAPTER_DEFAULT_BASE_URLS[draft.adapter] || ADAPTER_DEFAULT_BASE_URLS.openai;
-    baseUrlNote.textContent = `${t('Default')}: ${defaultUrl}`;
-    baseUrlInput.placeholder = defaultUrl;
+    baseUrlNote.textContent = selectedFamily
+      ? `${t('Catalog endpoint')}: ${selectedPreset?.baseUrl || draft.baseUrl || defaultUrl}`
+      : `${t('Default')}: ${defaultUrl}`;
+    baseUrlInput.placeholder = selectedPreset?.baseUrl || defaultUrl;
   };
-  const baseUrlField = field('Base URL', baseUrlInput, 'OpenAI-compatible root or provider-specific API root.');
+  const baseUrlField = field('Base URL', baseUrlInput, 'API root used for chat requests. Enter the root only, not a full /chat/completions URL.');
   baseUrlField.append(baseUrlNote);
   updateBaseUrlNote();
+  const modelsUrlInput = textInput(draft.modelsUrl ?? '', (value) => { draft.modelsUrl = value.trim() || null; }, 'url', { placeholder: t('Optional exact model-list URL') });
+  const modelsUrlField = field('Model discovery URL', modelsUrlInput, 'Optional. Use this when the model directory is not at the adapter default /models path.');
   const adapterSelect = selectInput(draft.adapter, adapterOptions, (value) => {
     const previousDefault = ADAPTER_DEFAULT_BASE_URLS[draft.adapter];
     const currentBaseUrl = baseUrlInput.value.trim();
@@ -280,6 +571,27 @@ function openProviderEditor(ctx, existing) {
   });
   const modelField = field('Model id', modelActions, 'The exact model identifier sent to this provider.');
   modelField.classList.add('span-two');
+  const sourceCopy = el('div', 'provider-source-copy');
+  if (selectedFamily) {
+    const sourceTitle = el('div', 'provider-catalog-title');
+    sourceTitle.append(
+      el('strong', '', selectedFamily.name),
+      el('span', 'badge provider-category-badge', providerCategoryText(selectedFamily.category)),
+      el('span', 'badge', selectedPreset?.adapter || draft.adapter)
+    );
+    sourceCopy.append(
+      sourceTitle,
+      el('p', 'hint', selectedFamily.description),
+      el('small', 'provider-source-variant', selectedPreset?.label || draft.baseUrl)
+    );
+  } else {
+    sourceCopy.append(
+      el('strong', '', t('Custom endpoint')),
+      el('p', 'hint', t('This profile is not tied to a catalog entry. All connection fields remain editable.'))
+    );
+  }
+  const sourceSection = el('section', 'form-section provider-source-section');
+  sourceSection.append(el('h3', '', t('Provider source')), sourceCopy);
   const connection = formSection(
     'Connection',
     'Identify the endpoint and the exact model that should answer translation requests.',
@@ -289,6 +601,7 @@ function openProviderEditor(ctx, existing) {
       field('Role', selectInput(draft.role, roleOptions, (value) => { draft.role = value; })),
       field('Adapter', adapterSelect),
       baseUrlField,
+      modelsUrlField,
       modelField,
       field('API key', textInput(draft.apiKey ?? '', (value) => { draft.apiKey = value || null; }, 'password', { autocomplete: 'off', spellcheck: 'false' }), 'Leave empty for local servers that do not require authentication.')
     ),
@@ -354,10 +667,17 @@ function openProviderEditor(ctx, existing) {
     dialog.remove();
   };
   const cancel = button('Cancel', 'secondary', closeDialog);
+  const test = button('Test', 'secondary', async () => {
+    error.textContent = '';
+    testStatus.textContent = '';
+    testStatus.className = 'provider-row-status';
+    await testProfile(cloneProfile(draft), testStatus, test);
+  });
   const save = button('Save changes', 'primary', async () => {
     error.textContent = '';
     if (!draft.name.trim()) { error.textContent = t('Profile name is required.'); return; }
     if (!draft.baseUrl.trim()) { error.textContent = t('Base URL is required.'); return; }
+    if (draft.modelsUrl && !hostPatternForUrl(draft.modelsUrl)) { error.textContent = t('Model discovery URL must be a valid HTTP(S) URL.'); return; }
     save.disabled = true;
     cancel.disabled = true;
     const previousProfiles = cloneProfile(settings.providers.profiles);
@@ -391,8 +711,8 @@ function openProviderEditor(ctx, existing) {
       cancel.disabled = false;
     }
   });
-  footer.append(error, cancel, save);
-  body.append(connection, generation, thinking, reliability, requestOverrides);
+  footer.append(feedback, test, cancel, save);
+  body.append(sourceSection, connection, generation, thinking, reliability, requestOverrides);
   form.append(header, body, footer);
   dialog.append(form);
   dialog.addEventListener('cancel', (event) => { event.preventDefault(); closeDialog(); });
@@ -408,6 +728,7 @@ async function testProfile(profile, status, testButton) {
   status.className = 'provider-row-status is-busy';
   testButton.disabled = true;
   try {
+    await ensureProfilePermission(profile);
     const result = await sendRuntimeMessage({ type: 'test-connection-request', profile });
     if (!result?.ok) throw new Error(result?.error || t('Connection failed'));
     const throughput = result.tokensPerSecond
