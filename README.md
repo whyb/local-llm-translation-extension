@@ -13,7 +13,7 @@
 Local LLM Translator Pro
 </h1>
 
-Privacy-first browser translation extension powered by local LLMs — your text never leaves your device.
+Local-first browser translation extension powered by local or user-configured LLM endpoints.
 
 | Browser | Install from ... | Status |
 | :-----: | ---------------- | ------ |
@@ -38,7 +38,9 @@ Privacy-first browser translation extension powered by local LLMs — your text 
 
 ## Privacy model
 
-No page text is read until the user grants all-sites access from the toolbar popup. The default behavior is “Ask me”, and speculative prefetch is off by default. Model requests and API keys live in the background context. Translation memory stays in the extension’s IndexedDB. Bug reports redact credential-shaped fields and strings. This is still a local-data product: translation memory contains source text and translations, and API keys are stored unencrypted in extension storage. Use a local endpoint if you want page text to remain on the machine.
+See the [Privacy Policy](https://whyb.github.io/local-llm-translation-extension/privacy/) for the full data-handling, retention, and deletion disclosures.
+
+No page text is read until the user grants all-sites access from the toolbar popup. The default behavior is “Ask me”, and speculative prefetch is off by default. Model requests and API keys live in the background context. Translation memory stays in the extension’s IndexedDB. Bug reports redact credential-shaped fields and strings. This is still a local-data product: translation memory contains source text and translations, and API keys are stored unencrypted in extension storage. With a remote endpoint, translated source text is sent directly to that endpoint under its provider's terms; use a local endpoint if you want page text to remain on the machine.
 
 The extension never uses `eval`, `new Function`, dynamic imports, remote scripts or `innerHTML` for page/model output.
 
